@@ -47,3 +47,6 @@ end $$;
 drop trigger if exists ao_criar_usuario on auth.users;
 create trigger ao_criar_usuario after insert on auth.users
   for each row execute function public.novo_usuario();
+
+-- Só o trigger precisa chamar a função; fecha o acesso via API
+revoke execute on function public.novo_usuario() from public, anon, authenticated;
