@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monstrômetro</title>
+<meta name="claude:search" content="Monstrômetro é um app de zoeira para contar quantas latinhas de energético a pessoa toma por dia. Toca na lata gigante para registrar mais uma, escolhe o sabor e ganha um título engraçado conforme o número sobe. Tem histórico da semana, recorde, gasto estimado e aviso de cafeína. Visual escuro com verde neon, tipo contador de hábitos ou tracker de consumo.">
+<meta name="theme-color" content="#0b0d0a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: zoeira de madrugada, contador de vício com cara de máquina de fliperama
+   IDEA: a própria latinha é o botão; o painel embaixo é o "laudo" do monstro
+   PICTURE: lata preta com cara de monstro (olhos e presas neon), treme a cada toque
+   COLOUR and TYPE: preto-esverdeado, verde neon dominante, rosa só pra alerta; Bungee nos números, Rubik no texto
+   LAYOUT: coluna única de app, lata no topo, sabores, depois semana, números e ajustes */
+:root{color-scheme:dark;--bg:#0b0d0a;--card:#151913;--line:#263022;--ink:#eef5e8;--mute:#93a08c;--neon:#9cff2e;--neon2:#5fd400;--hot:#ff3d6e}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background-image:radial-gradient(ellipse 80% 45% at 50% 0%,#1d3a0c 0%,transparent 70%)}
+.wrap{max-width:520px;margin:0 auto;padding:16px 18px 40px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0 4px}
+h1{font:400 26px/1.05 Bungee,sans-serif;margin:0;color:var(--neon);letter-spacing:.5px}
+.date{color:var(--mute);font-size:14px;white-space:nowrap}
+.hero{display:grid;justify-items:center;text-align:center;padding:10px 0 6px}
+#can{appearance:none;border:0;background:none;padding:0;cursor:pointer;width:min(56vw,230px);aspect-ratio:220/330;position:relative;touch-action:manipulation;border-radius:28px}
+#can:focus-visible{outline:3px solid var(--neon);outline-offset:6px}
+#can svg{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px color-mix(in srgb,var(--cor) 22%,transparent))}
+/* Cada sabor só troca estas variáveis: --cor (destaque), --c1/2/3 (corpo da lata) e --face */
+#can{--cor:#9cff2e;--c1:#151912;--c2:#2f372a;--c3:#0c0f0b;--face:#9cff2e}
+#can.shake{animation:shake .38s}
+@keyframes shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg) scale(1.04)}45%{transform:rotate(6deg) scale(1.04)}70%{transform:rotate(-3deg)}}
+.plus{position:absolute;left:50%;top:30%;font:400 34px Bungee,sans-serif;color:var(--neon);pointer-events:none;animation:up .8s forwards}
+@keyframes up{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-90px)}}
+.count{font:400 clamp(64px,22vw,96px)/1 Bungee,sans-serif;color:var(--neon);margin-top:14px;text-shadow:0 0 24px rgba(156,255,46,.35)}
+.unit{color:var(--mute);font-size:15px;margin-top:2px}
+.tier{font:400 21px/1.15 Bungee,sans-serif;margin:14px 0 4px;text-wrap:balance}
+.joke{color:var(--mute);margin:0;max-width:34ch;text-wrap:balance}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.warn{display:none;margin:14px 0 0;padding:12px 14px;border:1px solid var(--hot);border-radius:14px;color:#ffd0db;background:rgba(255,61,110,.08);font-size:15px;text-align:left}
+.warn.on{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 4px}
+.chip{appearance:none;font:500 15px Rubik,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip{border-color:var(--cor,var(--line))}
+.chip[aria-pressed=true]{background:var(--cor,var(--neon));color:#0b0d0a;border-color:var(--cor,var(--neon))}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.btn{appearance:none;font:500 15px Rubik,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.main{background:var(--neon);color:#0b0d0a;border-color:var(--neon);font-weight:700}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:18px}
+h2{font:400 17px/1.1 Bungee,sans-serif;margin:0 0 14px;color:var(--ink)}
+.week{display:grid;gap:8px}
+.day{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2em;align-items:center;gap:10px;font-size:14px}
+.day b{font-weight:500;color:var(--mute)}
+.day.today b{color:var(--neon)}
+.bar{height:14px;border-radius:7px;background:#0f130d;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--neon2),var(--neon));border-radius:7px;transition:width .4s}
+.bar i.hot{background:linear-gradient(90deg,#ff8a3d,var(--hot))}
+.day span{text-align:right;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{background:#0f130d;border-radius:14px;padding:12px 14px}
+.stat small{display:block;color:var(--mute);font-size:13px}
+.stat strong{font:400 22px/1.2 Bungee,sans-serif;white-space:nowrap}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;margin-bottom:12px}
+input{font:16px Rubik,sans-serif;width:7.5em;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0f130d;color:var(--ink);text-align:right}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--neon);color:#0b0d0a;font-weight:700;padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.confirm{display:none;margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--hot);font-size:15px}
+.confirm.on{display:block}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){#can.shake,.plus{animation:none}.plus{display:none}.bar i{transition:none}}
+/* abas e promoções */
+[hidden]{display:none!important}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px;margin-top:10px}
+.tabs .btn{border:0}
+.tabs .btn[aria-selected=true]{background:var(--neon);color:#0b0d0a;font-weight:700}
+.promo{border-left:6px solid var(--cor);padding:14px 16px;margin-top:12px}
+.promo{border-color:var(--neon);border-left-color:var(--cor)}
+.selo{font:400 13px Bungee,sans-serif;color:var(--neon);margin-bottom:4px}
+.topo{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.porlata{font:400 22px/1.2 Bungee,sans-serif;white-space:nowrap}
+.porlata small{font:13px Rubik,sans-serif;color:var(--mute)}
+.detalhe{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.promo a,.mercado a{color:var(--neon);font-weight:500}
+.mercado{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:12px;padding:0 16px}
+.mercado summary{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-height:56px;padding:8px 0;cursor:pointer;list-style:none}
+.mercado summary::after{content:'+';margin-left:auto;font:400 20px Bungee,sans-serif;color:var(--neon)}
+.mercado[open] summary::after{content:'−'}
+.mercado summary::-webkit-details-marker{display:none}
+.item{border-top:1px solid var(--line);padding:10px 0 10px 12px;box-shadow:inset 4px 0 var(--cor)}
+/* latas em imagem (pasta latas/). Se a imagem falhar, o desenho SVG aparece */
+#lataImg{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 18px 30px color-mix(in srgb,var(--cor) 35%,transparent))}
+#can.semImg #lataImg,#can:not(.semImg) svg{display:none}
+.variantes{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:8px 2px}
+.variantes button{appearance:none;flex:0 0 auto;width:52px;height:96px;padding:4px;border-radius:12px;border:2px solid transparent;background:var(--card);cursor:pointer;margin:0}
+.variantes button:first-child{margin-left:auto}.variantes button:last-child{margin-right:auto}
+.variantes button[aria-pressed=true]{border-color:var(--cor)}
+.variantes img{width:100%;height:100%;object-fit:contain}
+.comLata{display:flex;gap:12px;align-items:center}
+.comLata>div{flex:1}
+.comLata>img{width:34px;height:80px;object-fit:contain}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Monstrômetro</h1>
+    <span class="date" id="date"></span>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="btn" role="tab" data-aba="contador" aria-selected="true">Contador</button>
+    <button class="btn" role="tab" data-aba="promos" aria-selected="false">Promoções</button>
+  </div>
+
+  <div id="aba-contador">
+  <div class="hero">
+    <button id="can" aria-label="Registrar mais uma lata">
+      <img id="lataImg" alt="">
+      <svg viewBox="0 0 220 330" aria-hidden="true">
+        <defs>
+          <linearGradient id="body" x1="0" x2="1">
+            <stop offset="0" style="stop-color:var(--c1)"/><stop offset=".38" style="stop-color:var(--c2)"/><stop offset=".55" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c3)"/>
+          </linearGradient>
+          <linearGradient id="lid" x1="0" x2="1">
+            <stop offset="0" stop-color="#7d8577"/><stop offset=".4" stop-color="#e3e8de"/><stop offset="1" stop-color="#6b7266"/>
+          </linearGradient>
+        </defs>
+        <ellipse cx="110" cy="318" rx="84" ry="10" fill="#000" opacity=".5"/>
+        <path d="M24 40 Q24 26 38 24 H182 Q196 26 196 40 V292 Q196 312 176 314 H44 Q24 312 24 292Z" fill="url(#body)" style="stroke:var(--cor)" stroke-width="3"/>
+        <rect x="24" y="44" width="172" height="5" style="fill:var(--face)" opacity=".25"/>
+        <rect x="24" y="270" width="172" height="5" style="fill:var(--face)" opacity=".25"/>
+        <ellipse cx="110" cy="26" rx="80" ry="14" fill="url(#lid)"/>
+        <ellipse cx="110" cy="26" rx="56" ry="8" fill="#5c6358"/>
+        <rect x="96" y="16" width="30" height="10" rx="5" fill="#c9cfc4"/>
+        <g style="fill:var(--face)">
+          <path d="M58 128 l40 16 l-40 12z"/>
+          <path d="M162 128 l-40 16 l40 12z"/>
+          <path d="M54 196 h112 l-10 10 l-9 28 l-9 -28 h-48 l-9 28 l-9 -28z"/>
+        </g>
+        <path d="M44 60 V286" stroke="#fff" stroke-width="6" opacity=".07" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <div class="count" id="count">0</div>
+    <div class="unit" id="unit">latas hoje</div>
+    <div class="tier" id="tier"></div>
+    <p class="joke" id="joke"></p>
+    <div class="hint">Toca na lata pra registrar</div>
+    <div class="warn" id="warn" role="status"></div>
+
+    <div class="chips" id="chips" role="group" aria-label="Sabor"></div>
+    <div class="variantes" id="variantes" role="group" aria-label="Lata"></div>
+    <div class="row">
+      <button class="btn" id="undo">Desfazer última</button>
+      <button class="btn main" id="share">Compartilhar o vexame</button>
+    </div>
+  </div>
+
+  <section>
+    <h2>Últimos 7 dias</h2>
+    <div class="week" id="week"></div>
+  </section>
+
+  <section>
+    <h2>Laudo do monstro</h2>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section>
+    <h2>Ajustes</h2>
+    <label for="price">Preço da lata (R$) <input id="price" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <label for="mg">Cafeína por lata (mg) <input id="mg" type="number" min="0" step="1" inputmode="numeric"></label>
+    <div class="row" style="justify-content:flex-start;margin-top:4px">
+      <button class="btn" id="reset">Zerar tudo</button>
+    </div>
+    <div class="confirm" id="confirm">
+      Apagar todo o histórico? Não tem volta.
+      <div class="row" style="justify-content:flex-start">
+        <button class="btn" id="resetNo">Cancelar</button>
+        <button class="btn" id="resetYes" style="border-color:var(--hot);color:var(--hot)">Apagar</button>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <div id="aba-promos" hidden>
+    <div class="chips" id="filtro" role="group" aria-label="Filtrar por sabor"></div>
+    <div id="lista" aria-live="polite"></div>
+  </div>
+
+  <footer>Projeto de zoeira sem vínculo com nenhuma marca de energético. Tudo fica salvo só no seu celular.</footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<!-- URL e chave pública do Supabase (veja config.example.js) -->
+<script src="config.js"></script>
+<script>
+{
+  const KEY = 'monstrometro.v1';
+  // Um lugar só para as cores de cada sabor
+  const CORES = {
+    'Original':   { cor: '#9cff2e', c1: '#151912', c2: '#2f372a', c3: '#0c0f0b', face: '#9cff2e' },
+    'Ultra':      { cor: '#eef2f4', c1: '#cfd6da', c2: '#ffffff', c3: '#9aa3a8', face: '#2b3236' },
+    'Mango Loco': { cor: '#ff9a1f', c1: '#e87400', c2: '#ffb247', c3: '#9c4a00', face: '#241200' },
+    'Juice':      { cor: '#ff5c9a', c1: '#d93a78', c2: '#ff86b4', c3: '#8c1f4a', face: '#2a0614' },
+    'Outro':      { cor: '#a97bff', c1: '#7c4fd6', c2: '#bd99ff', c3: '#482a85', face: '#160a2e' }
+  };
+  const SABORES = Object.keys(CORES);
+  const corDo = s => (CORES[s] || CORES.Outro).cor;
+
+  // Latas de cada sabor: [arquivo em latas/, nome, como reconhecer no nome do produto]
+  const LATAS = {
+    'Original':   [['original', 'Original', /./]],
+    'Ultra':      [['ultra', 'Ultra', /./], ['violet', 'Ultra Violet', /violet/i], ['watermelon', 'Ultra Watermelon', /watermelon/i],
+                   ['strawberry', 'Ultra Strawberry', /strawberry/i], ['paradise', 'Ultra Paradise', /paradise/i], ['fiesta-mango', 'Ultra Fiesta Mango', /fiesta/i]],
+    'Mango Loco': [['mango-loco', 'Mango Loco', /./]],
+    'Juice':      [['khaotic', 'Khaotic', /khao/i], ['pipeline-punch', 'Pipeline Punch', /pipeline/i], ['pacific-punch', 'Pacific Punch', /pacific/i]],
+    'Outro':      [['absolutely-zero', 'Absolutely Zero', /absolutely/i], ['dragon-peach', 'Dragon Tea Peach', /dragon.*(peach|p[eê]ssego)/i],
+                   ['dragon-lemon', 'Dragon Tea Lemon', /dragon.*(lemon|lim[aã]o)/i]]
+  };
+  // Imagem para um produto da promoção; null quando não temos a lata dele
+  function lataDoProduto(p) {
+    const todas = Object.values(LATAS).flat();
+    const especifica = todas.find(([, , re]) => re.source !== '.' && re.test(p.nome));
+    if (especifica) return especifica[0];
+    if (p.sabor === 'Original' || p.sabor === 'Mango Loco') return LATAS[p.sabor][0][0];
+    return /ultra/i.test(p.nome) && !/peachy|rosa|gold|black/i.test(p.nome) ? 'ultra' : null;
+  }
+  const TIERS = [
+    ['Humano comum', 'Nenhuma lata hoje. Tá doente?'],
+    ['Ligado no 220V', 'O dia começou de verdade agora.'],
+    ['Modo monstro ativado', 'Digitando mais rápido que o próprio pensamento.'],
+    ['Coração no ritmo de funk', 'Tá dando pra ouvir o batimento daqui.'],
+    ['Enxergando o som', 'As cores têm gosto e o código compila de primeira.'],
+    ['Você virou o monstro', 'A lata é que tá contando você agora.']
+  ];
+  const $ = id => document.getElementById(id);
+
+  // ---------- estado ----------
+  let st = { logs: [], price: 9.99, mg: 150, sabor: 'Original' };
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) st = { ...st, ...s }; } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+
+  // ---------- datas (sempre no fuso local) ----------
+  const dk = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = () => dk(new Date());
+  const porDia = () => {
+    const m = {};
+    for (const l of st.logs) { const k = dk(new Date(l.t)); m[k] = (m[k] || 0) + 1; }
+    return m;
+  };
+  const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // ---------- render ----------
+  function render() {
+    const dias = porDia();
+    const n = dias[today()] || 0;
+    $('date').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+    $('count').textContent = n;
+    $('unit').textContent = n === 1 ? 'lata hoje' : 'latas hoje';
+    const [t, j] = TIERS[Math.min(n, TIERS.length - 1)];
+    $('tier').textContent = t;
+    $('joke').textContent = j;
+
+    const mgHoje = n * (Number(st.mg) || 0);
+    const w = $('warn');
+    w.classList.toggle('on', mgHoje >= 400);
+    w.textContent = `Falando sério agora: ~${mgHoje} mg de cafeína hoje. O limite que costuma ser indicado pra adulto saudável é ~400 mg por dia. Bebe uma água e dá um tempo.`;
+
+    $('chips').innerHTML = SABORES.map(s =>
+      `<button class="chip" style="--cor:${corDo(s)}" aria-pressed="${s === st.sabor}" data-s="${s}">${s}</button>`).join('');
+    // pinta a lata com o sabor escolhido
+    for (const [nome, valor] of Object.entries(CORES[st.sabor] || CORES.Outro)) $('can').style.setProperty('--' + nome, valor);
+    // lata do sabor atual (a escolhida, ou a primeira do grupo)
+    const doSabor = LATAS[st.sabor] || LATAS.Outro;
+    const atual = doSabor.find(([id]) => id === st.lata) || doSabor[0];
+    const img = $('lataImg'), caminho = `latas/${atual[0]}.webp`;
+    if (img.getAttribute('src') !== caminho) {
+      $('can').classList.remove('semImg');
+      img.onerror = () => $('can').classList.add('semImg');
+      img.src = caminho;
+    }
+    $('variantes').style.setProperty('--cor', corDo(st.sabor));
+    $('variantes').innerHTML = doSabor.length < 2 ? '' : doSabor.map(([id, nome]) =>
+      `<button aria-pressed="${id === atual[0]}" data-v="${id}" title="${nome}" aria-label="${nome}"><img src="latas/${id}.webp" alt=""></button>`).join('');
+    $('undo').disabled = !st.logs.length || !(dias[today()]);
+
+    // semana
+    const sem = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      sem.push({ d, k: dk(d), v: dias[dk(d)] || 0, hoje: i === 0 });
+    }
+    const max = Math.max(4, ...sem.map(x => x.v));
+    $('week').innerHTML = sem.map(x => `
+      <div class="day${x.hoje ? ' today' : ''}">
+        <b>${x.hoje ? 'Hoje' : x.d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</b>
+        <div class="bar"><i class="${x.v * st.mg >= 400 ? 'hot' : ''}" style="width:${x.v / max * 100}%"></i></div>
+        <span>${x.v}</span>
+      </div>`).join('');
+
+    // números
+    const total = st.logs.length;
+    const vals = Object.values(dias);
+    const recorde = vals.length ? Math.max(...vals) : 0;
+    const semanaTot = sem.reduce((a, x) => a + x.v, 0);
+    const cont = {};
+    for (const l of st.logs) cont[l.s] = (cont[l.s] || 0) + 1;
+    const fav = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
+    let seq = 0;
+    // conta dias seguidos com pelo menos 1 lata (se hoje ainda tá zerado, começa de ontem)
+    for (let i = dias[today()] ? 0 : 1; i < 3650; i++) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      if (dias[dk(d)]) seq++; else break;
+    }
+    const S = [
+      ['Total de latas', total],
+      ['Recorde num dia', recorde],
+      ['Média na semana', (semanaTot / 7).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '/dia'],
+      ['Dias seguidos', seq],
+      ['Gasto na semana', brl(semanaTot * (Number(st.price) || 0))],
+      ['Gasto total', brl(total * (Number(st.price) || 0))],
+      ['Sabor favorito', fav ? fav[0] : '—'],
+      ['Cafeína hoje', mgHoje + ' mg']
+    ];
+    $('stats').innerHTML = S.map(([k, v]) => `<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join('');
+
+    $('price').value = st.price;
+    $('mg').value = st.mg;
+  }
+
+  // ---------- ações ----------
+  let tt;
+  const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 1800); };
+
+  $('can').addEventListener('click', () => {
+    // "v" guarda qual lata foi; registros antigos sem "v" continuam valendo
+    const doSabor = LATAS[st.sabor] || LATAS.Outro;
+    st.logs.push({ t: Date.now(), s: st.sabor, v: (doSabor.find(([id]) => id === st.lata) || doSabor[0])[0] });
+    save(); render();
+    const c = $('can');
+    c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+    const p = document.createElement('span'); p.className = 'plus'; p.textContent = '+1';
+    c.appendChild(p); setTimeout(() => p.remove(), 800);
+    try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+  });
+
+  $('chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    st.sabor = b.dataset.s; save(); render();
+  });
+
+  $('variantes').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    st.lata = b.dataset.v; save(); render();
+  });
+
+  $('undo').addEventListener('click', () => {
+    const last = st.logs[st.logs.length - 1];
+    if (!last || dk(new Date(last.t)) !== today()) return;
+    st.logs.pop(); save(); render(); toast('Última lata apagada');
+  });
+
+  $('share').addEventListener('click', async () => {
+    const n = porDia()[today()] || 0;
+    const [t] = TIERS[Math.min(n, TIERS.length - 1)];
+    const txt = `Monstrômetro: hoje foram ${n} ${n === 1 ? 'lata' : 'latas'}. Status: ${t}.`;
+    try {
+      if (navigator.share) { await navigator.share({ text: txt }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(txt); toast('Copiado! Cola no grupo'); }
+    catch (e) { toast(txt); }
+  });
+
+  $('price').addEventListener('change', e => { st.price = Math.max(0, Number(e.target.value) || 0); save(); render(); });
+  $('mg').addEventListener('change', e => { st.mg = Math.max(0, Math.round(Number(e.target.value) || 0)); save(); render(); });
+
+  $('reset').addEventListener('click', () => $('confirm').classList.add('on'));
+  $('resetNo').addEventListener('click', () => $('confirm').classList.remove('on'));
+  $('resetYes').addEventListener('click', () => {
+    st.logs = []; save(); render(); $('confirm').classList.remove('on'); toast('Histórico zerado');
+  });
+
+  // ---------- promoções ----------
+  let promos = [], filtro = 'Todos', cliente;
+  const abertas = new Set(); // mercados que o usuário abriu
+
+  // textContent: o que vem do banco nunca é interpretado como HTML
+  const el = (tag, classe, texto) => {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto != null) e.textContent = texto;
+    return e;
+  };
+  const haQuanto = iso => {
+    const h = Math.floor((Date.now() - new Date(iso)) / 3600000);
+    if (h < 1) return 'atualizado há menos de 1 hora';
+    if (h < 48) return `atualizado há ${h} ${h === 1 ? 'hora' : 'horas'}`;
+    return `atualizado há ${Math.floor(h / 24)} dias, pode estar velho`;
+  };
+  function aviso(titulo, texto, tentar) {
+    const s = el('section');
+    s.append(el('h2', '', titulo), el('p', 'joke', texto));
+    if (tentar) { const b = el('button', 'btn main', 'Tentar de novo'); b.onclick = carregarPromos; s.append(b); }
+    $('lista').replaceChildren(s);
+  }
+  function desenharPromos() {
+    $('filtro').replaceChildren(...['Todos', ...SABORES].map(nome => {
+      const b = el('button', 'chip', nome);
+      if (nome !== 'Todos') b.style.setProperty('--cor', corDo(nome));
+      b.setAttribute('aria-pressed', nome === filtro);
+      b.onclick = () => { filtro = nome; desenharPromos(); };
+      return b;
+    }));
+    const lista = promos.filter(p => filtro === 'Todos' || p.sabor === filtro)
+      .sort((a, b) => a.preco_por_lata - b.preco_por_lata); // a mais barata fica no topo
+    if (!lista.length) {
+      return promos.length
+        ? aviso('Nada aqui', 'Nenhuma oferta desse sabor agora.')
+        : aviso('Geladeira vazia', 'Ainda não há preços. Eles aparecem depois que o n8n rodar.', true);
+    }
+    // Destaque: a lata mais barata de todas (a lista já está ordenada)
+    const melhor = lista[0];
+    const card = el('section', 'promo');
+    card.style.setProperty('--cor', corDo(melhor.sabor));
+    card.append(el('div', 'selo', 'Lata mais barata'), ...linhaPromo(melhor, `${melhor.loja} · ${melhor.sabor}`));
+
+    // Agrupa por mercado. Como a lista está ordenada, cada grupo também fica.
+    const lojas = new Map();
+    for (const p of lista) lojas.set(p.loja, [...(lojas.get(p.loja) || []), p]);
+
+    const grupos = [...lojas].map(([loja, itens]) => {
+      const d = el('details', 'mercado');
+      d.open = abertas.has(loja);
+      d.ontoggle = () => d.open ? abertas.add(loja) : abertas.delete(loja); // lembra o que está aberto
+      const s = el('summary');
+      const qtd = `${itens.length} ${itens.length === 1 ? 'oferta' : 'ofertas'}`;
+      s.append(el('strong', '', loja), el('span', 'detalhe', `${qtd} · a partir de ${brl(Number(itens[0].preco_por_lata))}`));
+      d.append(s, ...itens.map(p => {
+        const item = el('div', 'item');
+        item.style.setProperty('--cor', corDo(p.sabor));
+        const texto = el('div');
+        texto.append(...linhaPromo(p, p.sabor));
+        const lata = lataDoProduto(p);
+        if (lata) {
+          const foto = el('img'); foto.src = `latas/${lata}.webp`; foto.alt = ''; foto.loading = 'lazy';
+          item.classList.add('comLata');
+          item.append(foto);
+        }
+        item.append(texto);
+        return item;
+      }));
+      return d;
+    });
+    $('lista').replaceChildren(card, ...grupos);
+  }
+
+  // Conteúdo de uma oferta, usado no destaque e dentro de cada mercado
+  function linhaPromo(p, titulo) {
+    const topo = el('div', 'topo'), preco = el('span', 'porlata', brl(Number(p.preco_por_lata)));
+    preco.append(el('small', '', ' /lata'));
+    topo.append(el('strong', '', titulo), preco);
+    const partes = [topo, el('div', 'detalhe', p.nome)];
+    if (p.qtd_latas > 1) partes.push(el('div', 'detalhe', `${p.qtd_latas} latas por ${brl(Number(p.preco))}`));
+    const rodape = el('div', 'detalhe', haQuanto(p.atualizado_em) + (p.online ? '' : ' · preço da loja física'));
+    if (/^https?:\/\//.test(p.url || '')) {
+      const a = el('a', '', 'Ver no site'); a.href = p.url; a.target = '_blank'; a.rel = 'noopener';
+      rodape.append(' · ', a);
+    }
+    partes.push(rodape);
+    return partes;
+  }
+
+  // supabase-js só é baixado quando a aba abre, então o contador funciona offline
+  const carregarBiblioteca = () => window.supabase ? Promise.resolve() : new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    s.onload = ok;
+    s.onerror = () => { s.remove(); erro(new Error('biblioteca não carregou')); };
+    document.head.append(s);
+  });
+  async function carregarPromos() {
+    if (!window.CONFIG) return aviso('Falta configurar', 'Copie config.example.js para config.js e preencha.');
+    aviso('Farejando preços', 'Só um instante…');
+    try {
+      await carregarBiblioteca();
+      cliente ??= window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+      const { data, error } = await cliente.from('promos_app').select('*').order('preco_por_lata').limit(200);
+      if (error) throw error;
+      promos = data;
+      desenharPromos();
+    } catch (e) {
+      console.error(e);
+      $('filtro').replaceChildren();
+      aviso('Deu ruim', 'Não consegui buscar os preços. Confere a internet.', true);
+    }
+  }
+  const abas = document.querySelectorAll('[data-aba]');
+  abas.forEach(botao => botao.addEventListener('click', () => {
+    abas.forEach(b => {
+      b.setAttribute('aria-selected', b === botao);
+      $('aba-' + b.dataset.aba).hidden = b !== botao;
+    });
+    if (botao.dataset.aba === 'promos') carregarPromos();
+  }));
+
+  // vira o dia sozinho se o app ficar aberto
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  render();
+
+  // PWA: só registra fora do preview (funciona quando hospedado, ex: GitHub Pages)
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  }
+}
+</script>
+</body>
+</html>
