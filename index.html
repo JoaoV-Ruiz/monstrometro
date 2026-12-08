@@ -114,6 +114,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   <header>
     <h1>Monstrômetro</h1>
     <span class="date" id="date"></span>
+    <button class="btn" id="conta" type="button" style="min-height:36px;padding:0 12px;font-size:13px">Entrar</button>
   </header>
 
   <div class="tabs" role="tablist">
@@ -488,13 +489,50 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     s.onerror = () => { s.remove(); erro(new Error('biblioteca não carregou')); };
     document.head.append(s);
   });
+  async function getCliente() {
+    if (!window.CONFIG) throw new Error('sem config');
+    await carregarBiblioteca();
+    cliente ??= window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+    return cliente;
+  }
+
+  // ---------- conta (Google via Supabase Auth) ----------
+  // O contador segue funcionando sem login; entrar é opcional.
+  let usuario = null;
+  function desenharConta() {
+    const b = $('conta');
+    const nome = usuario?.user_metadata?.full_name || usuario?.user_metadata?.name || usuario?.email || '';
+    b.textContent = usuario ? `${nome.split(' ')[0]} · Sair` : 'Entrar';
+    b.title = usuario ? usuario.email || '' : 'Entrar com Google';
+  }
+  async function iniciarConta() {
+    try {
+      const c = await getCliente();
+      c.auth.onAuthStateChange((_ev, sessao) => { usuario = sessao?.user ?? null; desenharConta(); });
+      usuario = (await c.auth.getSession()).data.session?.user ?? null;
+      desenharConta();
+    } catch (e) { console.error(e); }
+  }
+  $('conta').addEventListener('click', async () => {
+    try {
+      const c = await getCliente();
+      if (usuario) return void (await c.auth.signOut());
+      const { error } = await c.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: location.origin + location.pathname }
+      });
+      if (error) throw error;
+    } catch (e) { console.error(e); alert('Não consegui entrar agora. Confere a internet.'); }
+  });
+  // só carrega a biblioteca cedo se já houver sessão guardada (ou voltando do redirect do Google)
+  if (Object.keys(localStorage).some(k => k.startsWith('sb-')) || /[?#&](code|access_token)=/.test(location.href)) iniciarConta();
+
   async function carregarPromos() {
     if (!window.CONFIG) return aviso('Falta configurar', 'Copie config.example.js para config.js e preencha.');
     aviso('Farejando preços', 'Só um instante…');
     try {
-      await carregarBiblioteca();
-      cliente ??= window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
-      const { data, error } = await cliente.from('promos_app').select('*').order('preco_por_lata').limit(200);
+      const c = await getCliente();
+      const { data, error } = await c.from('promos_app').select('*').order('preco_por_lata').limit(200);
       if (error) throw error;
       promos = data;
       desenharPromos();
