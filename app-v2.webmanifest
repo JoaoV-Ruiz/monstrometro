@@ -2,6 +2,7 @@
   "name": "Monstrômetro",
   "short_name": "Monstrômetro",
   "description": "Contador zoeiro de latinhas de energético por dia.",
+  "id": "./?app=2",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
