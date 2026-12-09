@@ -1,5 +1,5 @@
 // Service worker "rede primeiro": pega a versão nova se tiver internet, senão usa o cache.
-const CACHE = 'monstrometro-v22';
+const CACHE = 'monstrometro-v23';
 const ARQUIVOS = ['./', 'index.html', 'config.js', 'app-v2.webmanifest', 'icone-m-192.png', 'icone-m-512.png',
   'latas/absolutely-zero.webp', 'latas/dragon-lemon.webp', 'latas/dragon-peach.webp', 'latas/fiesta-mango.webp', 'latas/khaotic.webp', 'latas/mango-loco.webp', 'latas/original.webp', 'latas/pacific-punch.webp', 'latas/paradise.webp', 'latas/pipeline-punch.webp', 'latas/strawberry.webp', 'latas/ultra.webp', 'latas/violet.webp', 'latas/watermelon.webp'];
 
