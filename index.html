@@ -161,6 +161,26 @@ details.ajustes[open]>summary{margin-bottom:10px}
 .local b{color:var(--ink);font-weight:500}
 .local button{appearance:none;background:none;border:0;color:var(--neon);font:500 14px Rubik,sans-serif;min-height:44px;padding:0 4px;cursor:pointer}
 .local button:focus-visible{outline:2px solid var(--neon);outline-offset:2px;border-radius:6px}
+.campo-time{width:100%;text-align:left}
+.form-time{display:grid;gap:8px;margin-top:12px}
+.form-time[hidden]{display:none}
+.rank{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.rank li{display:grid;grid-template-columns:26px 32px 1fr auto;align-items:center;gap:10px;background:#0f130d;border-radius:12px;padding:8px 12px}
+.rank li.eu{outline:1px solid var(--neon)}
+.rank .pos{font:400 15px Bungee,sans-serif;color:var(--mute);text-align:center}
+.rank li:first-child .pos{color:var(--neon)}
+.rank .foto{width:32px;height:32px;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--neon);color:#0b0d0a;font-weight:700}
+.rank .quem{overflow:hidden}
+.rank .quem b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .quem small{color:var(--mute);font-size:12px}
+.rank .seq{text-align:right;font:400 20px/1 Bungee,sans-serif}
+.rank .seq small{display:block;font:400 11px Rubik,sans-serif;color:var(--mute);margin-top:2px}
+.time-topo{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.time-topo h2{margin:0}
+.time-topo span{color:var(--mute);font-size:13px;white-space:nowrap}
+.time-pe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.time-pe .codigo{font:400 14px Bungee,sans-serif;letter-spacing:1px;color:var(--neon);margin-right:auto}
+.time-pe .btn{min-height:40px;padding:0 14px;font-size:14px}
 </style>
 </head>
 <body>
@@ -173,10 +193,11 @@ details.ajustes[open]>summary{margin-bottom:10px}
     <button class="btn" id="conta" type="button" style="min-height:36px;padding:0 12px;font-size:13px">Entrar</button>
   </header>
 
-  <!-- Promoções fora do ar por enquanto: tirar o hidden daqui e do #aba-promos para voltar -->
-  <div class="tabs" role="tablist" hidden>
+  <!-- Promoções fora do ar por enquanto: tirar o hidden do botão dela aqui e do #aba-promos para voltar -->
+  <div class="tabs" role="tablist">
     <button class="btn" role="tab" data-aba="contador" aria-selected="true">Contador</button>
-    <button class="btn" role="tab" data-aba="promos" aria-selected="false">Promoções</button>
+    <button class="btn" role="tab" data-aba="times" aria-selected="false">Times</button>
+    <button class="btn" role="tab" data-aba="promos" aria-selected="false" hidden>Promoções</button>
   </div>
 
   <div id="aba-contador">
@@ -250,6 +271,27 @@ details.ajustes[open]>summary{margin-bottom:10px}
     </details>
   </section>
 
+  </div>
+
+  <div id="aba-times" hidden>
+    <section>
+      <h2>Times</h2>
+      <p class="joke" style="margin:0 0 12px">Ranking por sequência de dias. O dia só conta com 1 a 2 latas: 3 ou mais zera a sequência.</p>
+      <div class="row" style="justify-content:flex-start">
+        <button class="btn main" id="timeCriar" type="button">Criar time</button>
+        <button class="btn" id="timeEntrar" type="button">Entrar com código</button>
+      </div>
+      <form id="formTime" class="form-time" hidden autocomplete="off">
+        <label for="timeCampo" id="timeRotulo" style="display:block;margin:0;color:var(--mute);font-size:13px"></label>
+        <input id="timeCampo" class="campo-time" maxlength="40" required autocapitalize="characters" enterkeyhint="done">
+        <div id="timeErro" role="alert" style="color:var(--hot);font-size:13px"></div>
+        <div class="row" style="justify-content:flex-start">
+          <button class="btn" id="timeCancelar" type="button">Cancelar</button>
+          <button class="btn main" id="timeOk" type="submit">Continuar</button>
+        </div>
+      </form>
+    </section>
+    <div id="meusTimes" aria-live="polite"></div>
   </div>
 
   <div id="aba-promos" hidden>
@@ -781,6 +823,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
       perfil = { nome, estado, cidade };
       $('cadastro').hidden = true;
       if (!$('aba-promos').hidden) carregarPromos();
+      processarConvite();
       desenharConta();
       toast('Cadastro salvo');
     } catch (e) { console.error(e); erro('Não consegui salvar. Tenta de novo.'); }
@@ -794,7 +837,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
       const { data, error } = await c.from('profiles').select('nome,estado,cidade').eq('id', usuario.id).maybeSingle();
       if (error) throw error;
       perfil = data; desenharConta();
-      if (!data?.estado || !data?.cidade) abrirCadastro();
+      if (!data?.estado || !data?.cidade) abrirCadastro(); else processarConvite();
     } catch (e) { console.error(e); }
     sincronizar();
   }
@@ -918,6 +961,133 @@ details.ajustes[open]>summary{margin-bottom:10px}
       aviso('Deu ruim', 'Não consegui buscar os preços. Confere a internet.', true);
     }
   }
+  // ---------- times ----------
+  const ERROS_TIME = {
+    codigo_invalido: 'Não achei nenhum time com esse código.',
+    limite_de_times: 'Você já está em 10 times, o máximo.',
+    time_cheio: 'Esse time já está cheio (30 pessoas).',
+    nome_invalido: 'O nome precisa ter de 2 a 40 letras.'
+  };
+  const erroTime = e => Object.entries(ERROS_TIME).find(([k]) => (e?.message || '').includes(k))?.[1] || 'Não consegui agora. Confere a internet e tenta de novo.';
+  const linkConvite = codigo => `${location.origin}${location.pathname}?time=${codigo}`;
+
+  function linhaRanking(r, i) {
+    const li = el('li'); if (r.user_id === usuario?.id) li.className = 'eu';
+    let foto;
+    if (r.avatar_url) { foto = new Image(); foto.src = r.avatar_url; foto.alt = ''; foto.referrerPolicy = 'no-referrer'; foto.className = 'foto'; }
+    else foto = el('span', 'foto', (r.nome || '?')[0].toUpperCase());
+    const quem = el('div', 'quem'); quem.append(el('b', '', r.nome));
+    quem.append(el('small', '', `melhor: ${r.melhor} · hoje: ${r.latas_hoje} ${r.latas_hoje === 1 ? 'lata' : 'latas'}`));
+    const seq = el('div', 'seq', String(r.sequencia)); seq.append(el('small', '', r.sequencia === 1 ? 'dia' : 'dias'));
+    li.append(el('span', 'pos', String(i + 1)), foto, quem, seq);
+    return li;
+  }
+  async function cartaoTime(c, t) {
+    const sec = el('section');
+    const topo = el('div', 'time-topo');
+    topo.append(el('h2', '', t.nome), el('span', '', `${t.membros?.[0]?.count ?? 0} ${t.membros?.[0]?.count === 1 ? 'pessoa' : 'pessoas'}`));
+    const lista = el('ol', 'rank'); lista.append(el('li', '', 'Carregando…'));
+    const pe = el('div', 'time-pe');
+    pe.append(el('span', 'codigo', t.codigo));
+    const conv = el('button', 'btn', 'Convidar'); conv.type = 'button';
+    conv.onclick = async () => {
+      const txt = `Entra no meu time "${t.nome}" no Monstrômetro: ${linkConvite(t.codigo)} (código ${t.codigo})`;
+      try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+      try { await navigator.clipboard.writeText(txt); toast('Convite copiado! Cola no grupo'); } catch (e) { toast(t.codigo); }
+    };
+    const sair = el('button', 'btn', 'Sair do time'); sair.type = 'button';
+    sair.style.color = 'var(--mute)';
+    let armado = false;
+    sair.onclick = async () => {
+      if (!armado) { armado = true; sair.textContent = 'Toque de novo pra sair'; sair.style.color = 'var(--hot)'; setTimeout(() => { armado = false; sair.textContent = 'Sair do time'; sair.style.color = 'var(--mute)'; }, 3000); return; }
+      const { error } = await c.from('membros').delete().eq('time_id', t.id).eq('user_id', usuario.id);
+      if (error) { console.error(error); toast('Não consegui sair agora'); return; }
+      toast('Você saiu do time'); carregarTimes();
+    };
+    pe.append(conv, sair);
+    sec.append(topo, lista, pe);
+    c.rpc('ranking_time', { p_time: t.id }).then(({ data, error }) => {
+      if (error) { console.error(error); lista.replaceChildren(el('li', '', 'Não consegui carregar o ranking.')); return; }
+      lista.replaceChildren(...data.map(linhaRanking));
+    });
+    return sec;
+  }
+  let carregandoTimes = 0;
+  async function carregarTimes() {
+    if (!usuario) return;
+    const vez = ++carregandoTimes, alvo = $('meusTimes');
+    try {
+      const c = await getCliente();
+      const { data, error } = await c.from('times').select('id,nome,codigo,criado_em,membros(count)').order('criado_em');
+      if (error) throw error;
+      if (vez !== carregandoTimes) return;
+      if (!data.length) {
+        const s = el('section'); s.append(el('h2', '', 'Nenhum time ainda'), el('p', 'joke', 'Cria um time e manda o convite pros amigos, ou entra com um código que alguém te passou.'));
+        return alvo.replaceChildren(s);
+      }
+      const cartoes = await Promise.all(data.map(t => cartaoTime(c, t)));
+      if (vez === carregandoTimes) alvo.replaceChildren(...cartoes);
+    } catch (e) {
+      console.error(e);
+      const s = el('section'); s.append(el('h2', '', 'Deu ruim'), el('p', 'joke', 'Não consegui carregar seus times. Confere a internet.'));
+      const b = el('button', 'btn main', 'Tentar de novo'); b.onclick = carregarTimes; s.append(b);
+      alvo.replaceChildren(s);
+    }
+  }
+  let modoTime = null;
+  function abrirFormTime(modo) {
+    modoTime = modo;
+    $('timeRotulo').textContent = modo === 'criar' ? 'Nome do time' : 'Código do time';
+    $('timeCampo').value = ''; $('timeCampo').maxLength = modo === 'criar' ? 40 : 8;
+    $('timeCampo').placeholder = modo === 'criar' ? 'Ex.: Os Monstros' : 'Ex.: A1B2C3';
+    $('timeCampo').autocapitalize = modo === 'criar' ? 'words' : 'characters';
+    $('timeErro').textContent = '';
+    $('formTime').hidden = false; $('timeCampo').focus();
+  }
+  $('timeCriar').addEventListener('click', () => abrirFormTime('criar'));
+  $('timeEntrar').addEventListener('click', () => abrirFormTime('entrar'));
+  $('timeCancelar').addEventListener('click', () => { $('formTime').hidden = true; });
+  $('formTime').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const valor = $('timeCampo').value.trim();
+    if (!valor) return;
+    $('timeOk').disabled = true; $('timeErro').textContent = '';
+    try {
+      const c = await getCliente();
+      const { error } = modoTime === 'criar'
+        ? await c.rpc('criar_time', { p_nome: valor })
+        : await c.rpc('entrar_no_time', { p_codigo: valor });
+      if (error) throw error;
+      $('formTime').hidden = true;
+      toast(modoTime === 'criar' ? 'Time criado!' : 'Você entrou no time!');
+      carregarTimes();
+    } catch (e) { console.error(e); $('timeErro').textContent = erroTime(e); }
+    finally { $('timeOk').disabled = false; }
+  });
+
+  // link de convite (?time=CODIGO): guarda e processa depois do login
+  const CONVITE = 'monstrometro.convite';
+  try {
+    const cod = (new URLSearchParams(location.search).get('time') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (cod) {
+      localStorage.setItem(CONVITE, cod);
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+  } catch (e) {}
+  async function processarConvite() {
+    let cod; try { cod = localStorage.getItem(CONVITE); } catch (e) {}
+    if (!cod || !usuario) return;
+    try { localStorage.removeItem(CONVITE); } catch (e) {}
+    if (!confirm(`Entrar no time com o código ${cod}?`)) return;
+    try {
+      const c = await getCliente();
+      const { error } = await c.rpc('entrar_no_time', { p_codigo: cod });
+      if (error) throw error;
+      toast('Você entrou no time!');
+    } catch (e) { console.error(e); toast(erroTime(e)); }
+    document.querySelector('[data-aba=times]').click();
+  }
+
   const abas = document.querySelectorAll('[data-aba]');
   abas.forEach(botao => botao.addEventListener('click', () => {
     abas.forEach(b => {
@@ -925,6 +1095,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
       $('aba-' + b.dataset.aba).hidden = b !== botao;
     });
     if (botao.dataset.aba === 'promos') carregarPromos();
+    if (botao.dataset.aba === 'times') carregarTimes();
   }));
 
   // vira o dia sozinho se o app ficar aberto
