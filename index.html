@@ -276,7 +276,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
   <div id="aba-times" hidden>
     <section>
       <h2>Times</h2>
-      <p class="joke" style="margin:0 0 12px">Ranking por sequência de dias. O dia só conta com 1 a 2 latas: 3 ou mais zera a sequência.</p>
+      <p class="joke" style="margin:0 0 12px">Ranking por sequência de dias seguidos registrando pelo menos 1 lata.</p>
       <div class="row" style="justify-content:flex-start">
         <button class="btn main" id="timeCriar" type="button">Criar time</button>
         <button class="btn" id="timeEntrar" type="button">Entrar com código</button>
@@ -471,14 +471,14 @@ details.ajustes[open]>summary{margin-bottom:10px}
     for (const l of st.logs) cont[l.s] = (cont[l.s] || 0) + 1;
     const fav = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
     let seq = 0;
-    // Mesma regra do ranking dos times: o dia só conta com 1 a LIMITE_DIA latas, e mais que isso zera.
+    // Mesma regra do ranking dos times: o dia conta com pelo menos 1 lata.
     // Se hoje ainda tá zerado, a sequência começa de ontem.
-    const LIMITE_DIA = 2;
     for (let i = dias[today()] ? 0 : 1; i < 3650; i++) {
       const d = new Date(); d.setDate(d.getDate() - i);
       const n = dias[dk(d)] || 0;
-      if (n >= 1 && n <= LIMITE_DIA) seq++; else break;
+      if (n >= 1) seq++; else break;
     }
+    const escHtml = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const S = [
       ['Total de latas', total],
       ['Recorde num dia', recorde],
@@ -489,7 +489,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
       ['Sabor favorito', fav ? fav[0] : '—'],
       ['Cafeína hoje', mgHoje + ' mg']
     ];
-    $('stats').innerHTML = S.map(([k, v]) => `<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join('');
+    $('stats').innerHTML = S.map(([k, v]) => `<div class="stat"><small>${k}</small><strong>${escHtml(v)}</strong></div>`).join('');
 
     $('price').value = st.price;
     $('mg').value = st.mg;
@@ -640,7 +640,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
   // supabase-js só é baixado quando a aba abre, então o contador funciona offline
   const carregarBiblioteca = () => window.supabase ? Promise.resolve() : new Promise((ok, erro) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+    s.src = 'vendor/supabase-js-2.45.4.js'; // cópia do pacote oficial do npm: sem depender de CDN de terceiros
     s.onload = ok;
     s.onerror = () => { s.remove(); erro(new Error('biblioteca não carregou')); };
     document.head.append(s);
