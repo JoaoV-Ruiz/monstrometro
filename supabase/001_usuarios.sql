@@ -58,3 +58,13 @@ alter table public.profiles
 alter table public.profiles add constraint profiles_nome_len check (nome is null or char_length(nome) <= 80);
 alter table public.consumos add column if not exists lata text;
 alter table public.consumos add constraint consumos_user_momento unique (user_id, consumido_em);
+
+-- Promoções por região (migration "promos_por_regiao_e_leitura_logados")
+alter policy "leitura publica" on public.promos to anon, authenticated;
+create or replace view public.promos_app with (security_invoker = true) as
+  select loja, nome, sabor, volume_ml, qtd_latas, preco,
+         round(preco / qtd_latas::numeric, 2) as preco_por_lata,
+         online, url, atualizado_em, regiao
+  from public.promos
+  where disponivel
+  order by round(preco / qtd_latas::numeric, 2), atualizado_em desc;
