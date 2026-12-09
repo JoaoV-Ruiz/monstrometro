@@ -261,6 +261,15 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     <button class="btn" id="shEditar" type="button">Editar cadastro</button>
     <button class="btn" id="shSair" type="button">Sair da conta</button>
     <button class="btn" id="shFechar" type="button" style="border-color:transparent;color:var(--mute)">Fechar</button>
+    <button class="btn" id="shExcluir" type="button" style="min-height:36px;font-size:13px;border-color:transparent;color:var(--hot)">Excluir minha conta</button>
+    <div class="confirm" id="shConfirma">
+      <p style="margin:0 0 10px">Isso apaga sua conta e todo o seu histórico, neste e em qualquer aparelho. Não dá pra desfazer.</p>
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="shExcluirNao" type="button" style="flex:1">Cancelar</button>
+        <button class="btn" id="shExcluirSim" type="button" style="flex:1;background:var(--hot);border-color:var(--hot);color:#fff;font-weight:700">Apagar tudo</button>
+      </div>
+      <div id="shExcluirErro" role="alert" style="color:var(--hot);font-size:13px;margin-top:8px"></div>
+    </div>
   </div>
 </div>
 <script src="config.js"></script>
@@ -736,6 +745,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     $('shEmail').textContent = usuario.email || '';
     $('shOnde').textContent = perfil?.cidade ? `${perfil.cidade}, ${perfil.estado}` : '';
     $('shFoto').hidden = !foto; if (foto) $('shFoto').src = foto;
+    $('shConfirma').classList.remove('on'); $('shExcluir').hidden = false; $('shExcluirErro').textContent = '';
     $('contaSheet').hidden = false;
   }
   $('conta').addEventListener('click', () => usuario ? abrirConta() : entrar());
@@ -744,6 +754,25 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('contaSheet').hidden = true; });
   $('shEditar').addEventListener('click', () => { $('contaSheet').hidden = true; abrirCadastro(true); });
   $('shSair').addEventListener('click', sair);
+  $('shExcluir').addEventListener('click', () => { $('shExcluir').hidden = true; $('shConfirma').classList.add('on'); });
+  $('shExcluirNao').addEventListener('click', () => { $('shConfirma').classList.remove('on'); $('shExcluir').hidden = false; $('shExcluirErro').textContent = ''; });
+  $('shExcluirSim').addEventListener('click', async () => {
+    const botao = $('shExcluirSim');
+    botao.disabled = true; $('shExcluirErro').textContent = '';
+    try {
+      const c = await getCliente();
+      const { error } = await c.functions.invoke('excluir-conta');
+      if (error) throw error;
+      // a conta já não existe no servidor: encerra só a sessão local e limpa o aparelho
+      await c.auth.signOut({ scope: 'local' });
+      st.logs = []; st.uid = null; save(); render();
+      $('contaSheet').hidden = true; $('cadastro').hidden = true;
+      $('shConfirma').classList.remove('on'); $('shExcluir').hidden = false;
+    } catch (e) {
+      console.error(e);
+      $('shExcluirErro').textContent = 'Não consegui apagar agora. Confere a internet e tenta de novo.';
+    } finally { botao.disabled = false; }
+  });
 
   // ---------- tela de boas-vindas (login obrigatório) ----------
   // Cobre o app inteiro enquanto não houver sessão.
