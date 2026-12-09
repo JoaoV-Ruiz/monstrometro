@@ -24,7 +24,7 @@
 html{-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background-image:radial-gradient(ellipse 80% 45% at 50% 0%,#1d3a0c 0%,transparent 70%)}
+  background-image:radial-gradient(ellipse 80% 45% at 50% 0%,#1d3a0c 0%,transparent 70%);background-repeat:no-repeat;min-height:100dvh}
 .wrap{max-width:520px;margin:0 auto;padding:16px 18px 40px}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:6px 0 4px}
 header .titulo{min-width:0;display:grid;gap:2px}
@@ -109,14 +109,24 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 .comLata{display:flex;gap:12px;align-items:center}
 .comLata>div{flex:1}
 .comLata>img{width:34px;height:80px;object-fit:contain}
-.modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82)}
+.modal{position:fixed;inset:0;z-index:10;display:flex;padding:16px;background:rgba(0,0,0,.82);overflow-y:auto;overscroll-behavior:contain}
+.modal>*{margin:auto}
 .modal[hidden]{display:none}
 .modal form{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px}
 .modal h2{margin:0;font:400 22px Bungee,sans-serif;color:var(--neon)}
 .modal p{margin:0;color:var(--mute);font-size:14px}
-.modal label{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.modal label{display:grid;justify-content:stretch;gap:6px;margin:0;font-size:13px;color:var(--mute)}
 .modal input,.modal select{width:100%;text-align:left;font:16px Rubik,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0f130d;color:var(--ink)}
 .modal .erro{color:var(--hot);font-size:13px;min-height:1em}
+.modal .erro:empty{display:none}
+.lista{list-style:none;margin:0;padding:4px;max-height:210px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#0f130d;overscroll-behavior:contain}
+.lista[hidden]{display:none}
+.lista li{margin:0}
+.lista button{appearance:none;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:16px Rubik,sans-serif;text-align:left;cursor:pointer}
+.lista button:hover,.lista button:focus-visible{background:#1b2417;outline:none}
+.lista .vazio{padding:12px;color:var(--mute);font-size:14px}
+.campo{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.campo .ok{color:var(--neon);font-size:12px}
 .modal .linha{display:flex;gap:8px}.modal .linha .btn{flex:1}
 .hello{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px;background:radial-gradient(120% 70% at 50% 0%,#18230f 0%,var(--bg) 60%);text-align:center}
 .hello[hidden]{display:none}
@@ -231,7 +241,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     <div id="lista" aria-live="polite"></div>
   </div>
 
-  <footer>Projeto de zoeira sem vínculo com nenhuma marca de energético. Tudo fica salvo só no seu celular.</footer>
+  <footer>Projeto de zoeira sem vínculo com nenhuma marca de energético. Seu histórico fica salvo na sua conta.</footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -242,8 +252,13 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     <p>Só isso pra gente achar as promoções da sua região.</p>
     <label>Nome<input id="cadNome" maxlength="80" required></label>
     <label>Estado<select id="cadUf" required><option value="">Escolha…</option></select></label>
-    <label>Cidade<input id="cadCidade" list="cadCidades" maxlength="80" placeholder="Escolha o estado primeiro" disabled required></label>
-    <datalist id="cadCidades"></datalist>
+    <div class="campo">
+      <label for="cadCidade" style="display:block">Cidade</label>
+      <input id="cadCidade" maxlength="80" placeholder="Escolha o estado primeiro" disabled required
+             role="combobox" aria-expanded="false" aria-controls="cadLista" aria-autocomplete="list"
+             autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+      <ul class="lista" id="cadLista" role="listbox" hidden></ul>
+    </div>
     <div class="erro" id="cadErro" role="alert"></div>
     <div class="linha">
       <button class="btn" type="button" id="cadSair">Sair</button>
@@ -652,14 +667,43 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 
   // ---------- cadastro básico (nome, estado, cidade) ----------
   const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
-  let cidadesUf = null, cidades = [];
+  let cidadesUf = null, cidades = [], cidadeEscolhida = null;
   $('cadUf').append(...UFS.map(u => new Option(u, u)));
+  const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const fecharLista = () => { $('cadLista').hidden = true; $('cadCidade').setAttribute('aria-expanded', 'false'); };
+  function escolherCidade(nome) {
+    cidadeEscolhida = nome;
+    $('cadCidade').value = nome;
+    fecharLista();
+  }
+  // lista de verdade na tela (o datalist vira só sugestão de teclado no celular)
+  function desenharLista() {
+    const ul = $('cadLista'), campo = $('cadCidade');
+    if (cidadesUf !== $('cadUf').value || !cidades.length) return fecharLista();
+    const q = semAcento(campo.value.trim());
+    const comeca = [], contem = [];
+    for (const n of cidades) {
+      const x = semAcento(n);
+      if (!q || x.startsWith(q)) comeca.push(n); else if (x.includes(q)) contem.push(n);
+    }
+    const achadas = comeca.concat(contem);
+    ul.replaceChildren();
+    if (!achadas.length) { const li = document.createElement('li'); li.className = 'vazio'; li.textContent = 'Nenhuma cidade com esse nome.'; ul.append(li); }
+    for (const n of achadas.slice(0, 100)) {
+      const li = document.createElement('li'); li.role = 'presentation';
+      const b = document.createElement('button'); b.type = 'button'; b.role = 'option'; b.textContent = n;
+      b.addEventListener('click', () => escolherCidade(n));
+      li.append(b); ul.append(li);
+    }
+    ul.hidden = false; ul.scrollTop = 0;
+    campo.setAttribute('aria-expanded', 'true');
+  }
   async function carregarCidades(uf) {
     const campo = $('cadCidade');
-    $('cadCidades').replaceChildren();
-    cidades = []; cidadesUf = null;
+    fecharLista();
+    cidades = []; cidadesUf = null; cidadeEscolhida = null;
     campo.disabled = !uf;
-    campo.placeholder = uf ? 'Digite e escolha da lista' : 'Escolha o estado primeiro';
+    campo.placeholder = uf ? 'Toque e escolha na lista' : 'Escolha o estado primeiro';
     if (!uf) return;
     try {
       const r = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`);
@@ -667,9 +711,24 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
       const lista = (await r.json()).map(m => m.nome);
       if ($('cadUf').value !== uf) return;
       cidades = lista; cidadesUf = uf;
-      $('cadCidades').append(...lista.map(n => new Option(n)));
+      const atual = semAcento(campo.value.trim());
+      const igual = atual && cidades.find(n => semAcento(n) === atual);
+      if (igual) escolherCidade(igual);
     } catch (e) { console.error(e); } // sem a lista, aceita texto livre
   }
+  $('cadCidade').addEventListener('input', () => { cidadeEscolhida = null; desenharLista(); });
+  $('cadCidade').addEventListener('focus', () => {
+    if (!cidadeEscolhida) desenharLista();
+    setTimeout(() => $('cadCidade').scrollIntoView({ block: 'start', behavior: 'smooth' }), 250);
+  });
+  $('cadCidade').addEventListener('keydown', e => {
+    if (e.key === 'Escape') fecharLista();
+    if (e.key === 'Enter' && !$('cadLista').hidden) {
+      e.preventDefault();
+      const primeira = $('cadLista').querySelector('button');
+      if (primeira) escolherCidade(primeira.textContent);
+    }
+  });
   $('cadUf').addEventListener('change', e => { $('cadCidade').value = ''; carregarCidades(e.target.value); });
   let editando = false;
   async function abrirCadastro(editar = false) {
@@ -678,10 +737,10 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     $('cadSair').textContent = editar ? 'Cancelar' : 'Sair';
     $('cadNome').value = perfil?.nome || usuario?.user_metadata?.full_name || '';
     $('cadUf').value = editar && perfil?.estado || '';
-    $('cadCidade').value = '';
+    $('cadCidade').value = ''; cidadeEscolhida = null; fecharLista();
     $('cadErro').textContent = '';
     $('cadastro').hidden = false;
-    if (editar && perfil?.estado) { await carregarCidades(perfil.estado); $('cadCidade').value = perfil.cidade || ''; }
+    if (editar && perfil?.estado) { $('cadCidade').value = perfil.cidade || ''; await carregarCidades(perfil.estado); }
     else carregarCidades('');
   }
   $('formCadastro').addEventListener('submit', async ev => {
@@ -694,9 +753,8 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     if (!UFS.includes(estado)) return erro('Escolhe o estado.');
     if (cidade.length < 2) return erro('Coloca a cidade.');
     if (cidadesUf === estado) {
-      const achada = cidades.find(n => n.toLowerCase() === cidade.toLowerCase());
-      if (!achada) return erro('Escolhe a cidade pela lista.');
-      cidade = achada;
+      if (!cidadeEscolhida) return erro('Toca numa cidade da lista pra confirmar.');
+      cidade = cidadeEscolhida;
     }
     $('cadSalvar').disabled = true;
     try {
