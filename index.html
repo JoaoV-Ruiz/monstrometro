@@ -70,7 +70,7 @@ h2{font:400 17px/1.1 Bungee,sans-serif;margin:0 0 14px;color:var(--ink)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .stat{background:#0f130d;border-radius:14px;padding:12px 14px}
 .stat small{display:block;color:var(--mute);font-size:13px}
-.stat strong{font:400 22px/1.2 Bungee,sans-serif;white-space:nowrap}
+.stat strong{display:block;font:400 clamp(18px,5.2vw,22px)/1.2 Bungee,sans-serif;overflow-wrap:anywhere}
 label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;margin-bottom:12px}
 input{font:16px Rubik,sans-serif;width:7.5em;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0f130d;color:var(--ink);text-align:right}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--neon);color:#0b0d0a;font-weight:700;padding:12px 18px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
