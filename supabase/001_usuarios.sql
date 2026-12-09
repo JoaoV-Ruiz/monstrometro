@@ -50,3 +50,11 @@ create trigger ao_criar_usuario after insert on auth.users
 
 -- Só o trigger precisa chamar a função; fecha o acesso via API
 revoke execute on function public.novo_usuario() from public, anon, authenticated;
+
+-- Cadastro básico e sincronização (aplicado como migration "cadastro_e_sync")
+alter table public.profiles
+  add column if not exists estado text check (estado ~ '^[A-Z]{2}$'),
+  add column if not exists cidade text check (char_length(cidade) between 2 and 80);
+alter table public.profiles add constraint profiles_nome_len check (nome is null or char_length(nome) <= 80);
+alter table public.consumos add column if not exists lata text;
+alter table public.consumos add constraint consumos_user_momento unique (user_id, consumido_em);
