@@ -46,7 +46,7 @@ h1{font:400 clamp(20px,5.8vw,26px)/1.05 Bungee,sans-serif;margin:0;color:var(--n
 .tier{font:400 21px/1.15 Bungee,sans-serif;margin:14px 0 4px;text-wrap:balance}
 .joke{color:var(--mute);margin:0;max-width:34ch;text-wrap:balance}
 .hint{font-size:13px;color:var(--mute);margin-top:6px}
-.warn{display:none;margin:14px 0 0;padding:12px 14px;border:1px solid var(--hot);border-radius:14px;color:#ffd0db;background:rgba(255,61,110,.08);font-size:15px;text-align:left}
+.warn{display:none;margin:12px 0 0;padding:9px 12px;border:1px solid var(--hot);border-radius:12px;color:#ffd0db;background:rgba(255,61,110,.08);font-size:14px;line-height:1.35;text-align:left}
 .warn.on{display:block}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 4px}
 .chip{appearance:none;font:500 15px Rubik,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
@@ -143,11 +143,23 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 .sheet .quem b{font-size:18px}.sheet .quem span{color:var(--mute);font-size:13px}
 .sheet .onde{text-align:center;color:var(--ink);font-size:14px}
 .avatar.letra{display:inline-grid;place-items:center;background:var(--neon);color:#0b0d0a;font-weight:700;font-size:12px}
+#conta:has(.avatar)::after{content:"▾";margin-left:5px;font-size:11px;color:var(--mute)}
 @media (max-width:479px){
   #conta .nome{display:none}
-  #conta:has(.avatar){padding:0 9px}
+  #conta:has(.avatar){padding:0 10px}
+  #conta:has(.avatar)::after{margin-left:6px}
   #conta .avatar{margin:0}
 }
+details.ajustes>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:44px}
+details.ajustes>summary::-webkit-details-marker{display:none}
+details.ajustes>summary h2{margin:0}
+details.ajustes>summary::after{content:"+";color:var(--neon);font-size:22px;font-weight:700}
+details.ajustes[open]>summary::after{content:"−"}
+details.ajustes[open]>summary{margin-bottom:10px}
+.local{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 2px 8px;color:var(--mute);font-size:14px}
+.local b{color:var(--ink);font-weight:500}
+.local button{appearance:none;background:none;border:0;color:var(--neon);font:500 14px Rubik,sans-serif;min-height:44px;padding:0 4px;cursor:pointer}
+.local button:focus-visible{outline:2px solid var(--neon);outline-offset:2px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -219,7 +231,8 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   </section>
 
   <section>
-    <h2>Ajustes</h2>
+    <details class="ajustes">
+    <summary><h2>Ajustes</h2></summary>
     <label for="price">Preço da lata (R$) <input id="price" type="number" min="0" step="0.01" inputmode="decimal"></label>
     <label for="mg">Cafeína por lata (mg) <input id="mg" type="number" min="0" step="1" inputmode="numeric"></label>
     <div class="row" style="justify-content:flex-start;margin-top:4px">
@@ -232,11 +245,13 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
         <button class="btn" id="resetYes" style="border-color:var(--hot);color:var(--hot)">Apagar</button>
       </div>
     </div>
+    </details>
   </section>
 
   </div>
 
   <div id="aba-promos" hidden>
+    <div class="local" id="local"></div>
     <div class="chips" id="filtro" role="group" aria-label="Filtrar por sabor"></div>
     <div id="lista" aria-live="polite"></div>
   </div>
@@ -369,7 +384,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     const mgHoje = n * (Number(st.mg) || 0);
     const w = $('warn');
     w.classList.toggle('on', mgHoje >= 400);
-    w.textContent = `Falando sério agora: ~${mgHoje} mg de cafeína hoje. O limite que costuma ser indicado pra adulto saudável é ~400 mg por dia. Bebe uma água e dá um tempo.`;
+    w.textContent = `~${mgHoje} mg de cafeína hoje. O limite indicado pra adulto saudável é ~400 mg/dia. Bebe uma água.`;
 
     $('chips').innerHTML = SABORES.map(s =>
       `<button class="chip" style="--cor:${corDo(s)}" aria-pressed="${s === st.sabor}" data-s="${s}">${s}</button>`).join('');
@@ -521,7 +536,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     if (!lista.length) {
       return promos.length
         ? aviso('Nada aqui', 'Nenhuma oferta desse sabor agora.')
-        : aviso('Geladeira vazia', 'Ainda não há preços. Eles aparecem depois que o n8n rodar.', true);
+        : aviso('Sem preços por aqui', `Ainda não temos preços de ${perfil.cidade}, ${perfil.estado}. Estamos adicionando cidades aos poucos.`);
     }
     // Destaque: a lata mais barata de todas (a lista já está ordenada)
     const melhor = lista[0];
@@ -763,6 +778,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
       if (error) throw error;
       perfil = { nome, estado, cidade };
       $('cadastro').hidden = true;
+      if (!$('aba-promos').hidden) carregarPromos();
       desenharConta();
       toast('Cadastro salvo');
     } catch (e) { console.error(e); erro('Não consegui salvar. Tenta de novo.'); }
@@ -864,12 +880,33 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   // ao voltar pro app, puxa o que os outros aparelhos registraram
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
 
+  // "Pelotas" + "RS" -> "pelotas-rs", o mesmo formato de promos.regiao
+  const regiaoSlug = (cidade, uf) => semAcento(cidade).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + uf.toLowerCase();
+  function desenharLocal() {
+    const l = $('local');
+    if (!perfil?.cidade) return l.replaceChildren();
+    const b = el('button', '', 'Mudar'); b.type = 'button';
+    b.onclick = () => abrirCadastro(true);
+    const t = el('span'); t.append('Preços em ', el('b', '', `${perfil.cidade}, ${perfil.estado}`));
+    l.replaceChildren(t, b);
+  }
   async function carregarPromos() {
     if (!window.CONFIG) return aviso('Falta configurar', 'Copie config.example.js para config.js e preencha.');
     aviso('Farejando preços', 'Só um instante…');
     try {
       const c = await getCliente();
-      const { data, error } = await c.from('promos_app').select('*').order('preco_por_lata').limit(200);
+      if (!perfil) { // aba aberta antes do login terminar de carregar o perfil
+        const { data: sessao } = await c.auth.getSession();
+        const id = sessao.session?.user?.id;
+        if (id) perfil = (await c.from('profiles').select('nome,estado,cidade').eq('id', id).maybeSingle()).data;
+      }
+      desenharLocal();
+      if (!perfil?.cidade || !perfil?.estado) {
+        $('filtro').replaceChildren();
+        return aviso('Falta o cadastro', 'Diz sua cidade pra gente mostrar os preços de perto.');
+      }
+      const { data, error } = await c.from('promos_app').select('*')
+        .eq('regiao', regiaoSlug(perfil.cidade, perfil.estado)).order('preco_por_lata').limit(200);
       if (error) throw error;
       promos = data;
       desenharPromos();
