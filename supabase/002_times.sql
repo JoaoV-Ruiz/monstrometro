@@ -70,9 +70,9 @@ begin
   return t.id;
 end $$;
 
--- Sequência = dias seguidos com 1 a p_limite latas (dia com mais que isso quebra).
+-- Sequência = dias seguidos com pelo menos 1 lata (p_limite é só um teto técnico, sem regra de zerar).
 -- Conta até hoje; se hoje ainda está zerado, vale a sequência que terminou ontem.
-create or replace function public.ranking_time(p_time uuid, p_limite int default 2)
+create or replace function public.ranking_time(p_time uuid, p_limite int default 1000000)
 returns table (user_id uuid, nome text, avatar_url text, sequencia int, melhor int, latas_hoje int, latas_semana int)
 language plpgsql stable security definer set search_path = '' as $$
 declare hoje date := (now() at time zone 'America/Sao_Paulo')::date;

@@ -276,7 +276,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
   <div id="aba-times" hidden>
     <section>
       <h2>Times</h2>
-      <p class="joke" style="margin:0 0 12px">Ranking por sequência de dias. O dia só conta com 1 a 2 latas: 3 ou mais zera a sequência.</p>
+      <p class="joke" style="margin:0 0 12px">Ranking por sequência de dias seguidos registrando pelo menos 1 lata.</p>
       <div class="row" style="justify-content:flex-start">
         <button class="btn main" id="timeCriar" type="button">Criar time</button>
         <button class="btn" id="timeEntrar" type="button">Entrar com código</button>
@@ -471,13 +471,12 @@ details.ajustes[open]>summary{margin-bottom:10px}
     for (const l of st.logs) cont[l.s] = (cont[l.s] || 0) + 1;
     const fav = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
     let seq = 0;
-    // Mesma regra do ranking dos times: o dia só conta com 1 a LIMITE_DIA latas, e mais que isso zera.
+    // Mesma regra do ranking dos times: o dia conta com pelo menos 1 lata.
     // Se hoje ainda tá zerado, a sequência começa de ontem.
-    const LIMITE_DIA = 2;
     for (let i = dias[today()] ? 0 : 1; i < 3650; i++) {
       const d = new Date(); d.setDate(d.getDate() - i);
       const n = dias[dk(d)] || 0;
-      if (n >= 1 && n <= LIMITE_DIA) seq++; else break;
+      if (n >= 1) seq++; else break;
     }
     const S = [
       ['Total de latas', total],
