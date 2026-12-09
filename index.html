@@ -26,8 +26,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-u
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background-image:radial-gradient(ellipse 80% 45% at 50% 0%,#1d3a0c 0%,transparent 70%)}
 .wrap{max-width:520px;margin:0 auto;padding:16px 18px 40px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0 4px}
-h1{font:400 26px/1.05 Bungee,sans-serif;margin:0;color:var(--neon);letter-spacing:.5px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:6px 0 4px}
+header .titulo{min-width:0;display:grid;gap:2px}
+#conta{flex:none;margin-left:auto;display:inline-flex;align-items:center;white-space:nowrap}
+h1{font:400 clamp(20px,5.8vw,26px)/1.05 Bungee,sans-serif;margin:0;color:var(--neon);letter-spacing:.5px}
 .date{color:var(--mute);font-size:14px;white-space:nowrap}
 .hero{display:grid;justify-items:center;text-align:center;padding:10px 0 6px}
 #can{appearance:none;border:0;background:none;padding:0;cursor:pointer;width:min(56vw,230px);aspect-ratio:220/330;position:relative;touch-action:manipulation;border-radius:28px}
@@ -125,18 +127,26 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 .hello .google{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#fff;font-weight:500}
 .hello .google svg{width:20px;height:20px}
 .hello small{color:var(--mute);font-size:12px;max-width:34ch}
-.avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px}
+.avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none;margin-right:6px}
 .sheet img.foto{width:64px;height:64px;border-radius:50%;object-fit:cover;justify-self:center;border:2px solid var(--neon)}
 .sheet .quem{text-align:center;display:grid;gap:2px}
 .sheet .quem b{font-size:18px}.sheet .quem span{color:var(--mute);font-size:13px}
 .sheet .onde{text-align:center;color:var(--ink);font-size:14px}
+.avatar.letra{display:inline-grid;place-items:center;background:var(--neon);color:#0b0d0a;font-weight:700;font-size:12px}
+@media (max-width:479px){
+  #conta .nome{display:none}
+  #conta:has(.avatar){padding:0 9px}
+  #conta .avatar{margin:0}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Monstrômetro</h1>
-    <span class="date" id="date"></span>
+    <div class="titulo">
+      <h1>Monstrômetro</h1>
+      <span class="date" id="date"></span>
+    </div>
     <button class="btn" id="conta" type="button" style="min-height:36px;padding:0 12px;font-size:13px">Entrar</button>
   </header>
 
@@ -573,11 +583,20 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     const nome = perfil?.nome || usuario?.user_metadata?.full_name || usuario?.user_metadata?.name || usuario?.email || '';
     b.replaceChildren();
     const foto = usuario?.user_metadata?.avatar_url || usuario?.user_metadata?.picture;
-    if (usuario && foto) {
-      const i = new Image(); i.className = 'avatar'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = foto;
-      b.append(i);
+    if (!usuario) b.append('Entrar');
+    else {
+      const primeiro = nome.split(' ')[0] || 'Conta';
+      if (foto) {
+        const i = new Image(); i.className = 'avatar'; i.alt = ''; i.referrerPolicy = 'no-referrer'; i.src = foto;
+        b.append(i);
+      } else {
+        const l = document.createElement('span'); l.className = 'avatar letra'; l.textContent = primeiro[0].toUpperCase();
+        b.append(l);
+      }
+      const n = document.createElement('span'); n.className = 'nome'; n.textContent = primeiro;
+      b.append(n);
     }
-    b.append(usuario ? nome.split(' ')[0] || 'Conta' : 'Entrar');
+    b.setAttribute('aria-label', usuario ? 'Minha conta' : 'Entrar');
     b.title = usuario ? 'Minha conta' : 'Entrar com Google';
   }
 
