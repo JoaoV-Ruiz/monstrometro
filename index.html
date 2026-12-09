@@ -107,6 +107,15 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 .comLata{display:flex;gap:12px;align-items:center}
 .comLata>div{flex:1}
 .comLata>img{width:34px;height:80px;object-fit:contain}
+.modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82)}
+.modal[hidden]{display:none}
+.modal form{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px}
+.modal h2{margin:0;font:400 22px Bungee,sans-serif;color:var(--neon)}
+.modal p{margin:0;color:var(--mute);font-size:14px}
+.modal label{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.modal input,.modal select{width:100%;text-align:left;font:16px Rubik,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0f130d;color:var(--ink)}
+.modal .erro{color:var(--hot);font-size:13px;min-height:1em}
+.modal .linha{display:flex;gap:8px}.modal .linha .btn{flex:1}
 </style>
 </head>
 <body>
@@ -203,6 +212,21 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 <div class="toast" id="toast" role="status"></div>
 
 <!-- URL e chave pública do Supabase (veja config.example.js) -->
+<div class="modal" id="cadastro" hidden>
+  <form id="formCadastro" autocomplete="off">
+    <h2>Quase lá</h2>
+    <p>Só isso pra gente achar as promoções da sua região.</p>
+    <label>Nome<input id="cadNome" maxlength="80" required></label>
+    <label>Estado<select id="cadUf" required><option value="">Escolha…</option></select></label>
+    <label>Cidade<input id="cadCidade" list="cadCidades" maxlength="80" placeholder="Escolha o estado primeiro" disabled required></label>
+    <datalist id="cadCidades"></datalist>
+    <div class="erro" id="cadErro" role="alert"></div>
+    <div class="linha">
+      <button class="btn" type="button" id="cadSair">Sair</button>
+      <button class="btn main" type="submit" id="cadSalvar">Salvar</button>
+    </div>
+  </form>
+</div>
 <script src="config.js"></script>
 <script>
 {
@@ -347,7 +371,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
     // "v" guarda qual lata foi; registros antigos sem "v" continuam valendo
     const doSabor = LATAS[st.sabor] || LATAS.Outro;
     st.logs.push({ t: Date.now(), s: st.sabor, v: (doSabor.find(([id]) => id === st.lata) || doSabor[0])[0] });
-    save(); render();
+    save(); render(); nuvemAdd(st.logs[st.logs.length - 1]);
     const c = $('can');
     c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
     const p = document.createElement('span'); p.className = 'plus'; p.textContent = '+1';
@@ -368,7 +392,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   $('undo').addEventListener('click', () => {
     const last = st.logs[st.logs.length - 1];
     if (!last || dk(new Date(last.t)) !== today()) return;
-    st.logs.pop(); save(); render(); toast('Última lata apagada');
+    const apagada = st.logs.pop(); save(); render(); toast('Última lata apagada'); nuvemApagar(apagada.t);
   });
 
   $('share').addEventListener('click', async () => {
@@ -388,7 +412,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   $('reset').addEventListener('click', () => $('confirm').classList.add('on'));
   $('resetNo').addEventListener('click', () => $('confirm').classList.remove('on'));
   $('resetYes').addEventListener('click', () => {
-    st.logs = []; save(); render(); $('confirm').classList.remove('on'); toast('Histórico zerado');
+    st.logs = []; save(); render(); $('confirm').classList.remove('on'); toast('Histórico zerado'); nuvemApagar();
   });
 
   // ---------- promoções ----------
@@ -498,25 +522,152 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 
   // ---------- conta (Google via Supabase Auth) ----------
   // O contador segue funcionando sem login; entrar é opcional.
-  let usuario = null;
+  let usuario = null, perfil = null;
   function desenharConta() {
     const b = $('conta');
-    const nome = usuario?.user_metadata?.full_name || usuario?.user_metadata?.name || usuario?.email || '';
+    const nome = perfil?.nome || usuario?.user_metadata?.full_name || usuario?.user_metadata?.name || usuario?.email || '';
     b.textContent = usuario ? `${nome.split(' ')[0]} · Sair` : 'Entrar';
     b.title = usuario ? usuario.email || '' : 'Entrar com Google';
+  }
+
+  // ---------- sincronização com a nuvem ----------
+  const iso = t => new Date(t).toISOString();
+  let sincronizando = false;
+  async function sincronizar() {
+    if (!usuario || sincronizando) return;
+    sincronizando = true;
+    try {
+      const c = await getCliente();
+      // outra conta usou este aparelho: não mistura o histórico
+      if (st.uid && st.uid !== usuario.id) st.logs = [];
+      st.uid = usuario.id;
+      // 1) sobe o que só existe aqui (o banco ignora o que já tem)
+      const sobe = [...new Map(st.logs.map(l => [l.t, {
+        user_id: usuario.id, consumido_em: iso(l.t), sabor: l.s, lata: l.v ?? null
+      }])).values()];
+      for (let i = 0; i < sobe.length; i += 500) {
+        const { error } = await c.from('consumos')
+          .upsert(sobe.slice(i, i + 500), { onConflict: 'user_id,consumido_em', ignoreDuplicates: true });
+        if (error) throw error;
+      }
+      // 2) baixa tudo e junta com o que foi tocado durante a sincronização
+      const remoto = new Map();
+      for (let i = 0; ; i += 1000) {
+        const { data, error } = await c.from('consumos').select('consumido_em,sabor,lata')
+          .order('consumido_em').range(i, i + 999);
+        if (error) throw error;
+        for (const r of data) { const t = new Date(r.consumido_em).getTime(); remoto.set(t, { t, s: r.sabor, ...(r.lata ? { v: r.lata } : {}) }); }
+        if (data.length < 1000) break;
+      }
+      for (const l of st.logs) if (!remoto.has(l.t)) remoto.set(l.t, l);
+      st.logs = [...remoto.values()].sort((a, b) => a.t - b.t);
+      save(); render();
+    } catch (e) { console.error(e); }
+    finally { sincronizando = false; }
+  }
+  // falhas aqui são silenciosas: a próxima sincronização sobe o que faltou
+  function nuvemAdd(l) {
+    if (!usuario || !l) return;
+    getCliente().then(c => c.from('consumos').upsert(
+      { user_id: usuario.id, consumido_em: iso(l.t), sabor: l.s, lata: l.v ?? null },
+      { onConflict: 'user_id,consumido_em', ignoreDuplicates: true })).then(r => r.error && console.error(r.error)).catch(console.error);
+  }
+  function nuvemApagar(t) {
+    if (!usuario) return;
+    getCliente().then(c => {
+      const q = c.from('consumos').delete().eq('user_id', usuario.id);
+      return t === undefined ? q : q.eq('consumido_em', iso(t));
+    }).then(r => r.error && console.error(r.error)).catch(console.error);
+  }
+
+  // ---------- cadastro básico (nome, estado, cidade) ----------
+  const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+  let cidadesUf = null, cidades = [];
+  $('cadUf').append(...UFS.map(u => new Option(u, u)));
+  async function carregarCidades(uf) {
+    const campo = $('cadCidade');
+    $('cadCidades').replaceChildren();
+    cidades = []; cidadesUf = null;
+    campo.disabled = !uf;
+    campo.placeholder = uf ? 'Digite e escolha da lista' : 'Escolha o estado primeiro';
+    if (!uf) return;
+    try {
+      const r = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`);
+      if (!r.ok) throw new Error(r.status);
+      const lista = (await r.json()).map(m => m.nome);
+      if ($('cadUf').value !== uf) return;
+      cidades = lista; cidadesUf = uf;
+      $('cadCidades').append(...lista.map(n => new Option(n)));
+    } catch (e) { console.error(e); } // sem a lista, aceita texto livre
+  }
+  $('cadUf').addEventListener('change', e => { $('cadCidade').value = ''; carregarCidades(e.target.value); });
+  function abrirCadastro() {
+    $('cadNome').value = perfil?.nome || usuario?.user_metadata?.full_name || '';
+    $('cadErro').textContent = '';
+    $('cadastro').hidden = false;
+  }
+  $('formCadastro').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const nome = $('cadNome').value.trim().replace(/\s+/g, ' ');
+    const estado = $('cadUf').value;
+    let cidade = $('cadCidade').value.trim().replace(/\s+/g, ' ');
+    const erro = m => { $('cadErro').textContent = m; };
+    if (nome.length < 2) return erro('Coloca seu nome.');
+    if (!UFS.includes(estado)) return erro('Escolhe o estado.');
+    if (cidade.length < 2) return erro('Coloca a cidade.');
+    if (cidadesUf === estado) {
+      const achada = cidades.find(n => n.toLowerCase() === cidade.toLowerCase());
+      if (!achada) return erro('Escolhe a cidade pela lista.');
+      cidade = achada;
+    }
+    $('cadSalvar').disabled = true;
+    try {
+      const c = await getCliente();
+      const { error } = await c.from('profiles').update({ nome, estado, cidade }).eq('id', usuario.id);
+      if (error) throw error;
+      perfil = { nome, estado, cidade };
+      $('cadastro').hidden = true;
+      desenharConta();
+      toast('Cadastro salvo');
+    } catch (e) { console.error(e); erro('Não consegui salvar. Tenta de novo.'); }
+    finally { $('cadSalvar').disabled = false; }
+  });
+  $('cadSair').addEventListener('click', () => $('conta').click());
+
+  async function aposLogin() {
+    try {
+      const c = await getCliente();
+      const { data, error } = await c.from('profiles').select('nome,estado,cidade').eq('id', usuario.id).maybeSingle();
+      if (error) throw error;
+      perfil = data; desenharConta();
+      if (!data?.estado || !data?.cidade) abrirCadastro();
+    } catch (e) { console.error(e); }
+    sincronizar();
   }
   async function iniciarConta() {
     try {
       const c = await getCliente();
-      c.auth.onAuthStateChange((_ev, sessao) => { usuario = sessao?.user ?? null; desenharConta(); });
-      usuario = (await c.auth.getSession()).data.session?.user ?? null;
-      desenharConta();
+      // setTimeout: chamar o supabase de dentro do callback pode travar
+      c.auth.onAuthStateChange((_ev, sessao) => {
+        const novo = sessao?.user ?? null;
+        const mudou = novo?.id !== usuario?.id;
+        usuario = novo;
+        if (!usuario) { perfil = null; $('cadastro').hidden = true; }
+        desenharConta();
+        if (usuario && mudou) setTimeout(aposLogin, 0);
+      });
     } catch (e) { console.error(e); }
   }
   $('conta').addEventListener('click', async () => {
     try {
       const c = await getCliente();
-      if (usuario) return void (await c.auth.signOut());
+      if (usuario) {
+        await sincronizar();
+        const { error } = await c.auth.signOut();
+        if (error) throw error;
+        st.logs = []; st.uid = null; save(); render();
+        return;
+      }
       const { error } = await c.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo: location.origin + location.pathname }
@@ -526,6 +677,8 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
   });
   // só carrega a biblioteca cedo se já houver sessão guardada (ou voltando do redirect do Google)
   if (Object.keys(localStorage).some(k => k.startsWith('sb-')) || /[?#&](code|access_token)=/.test(location.href)) iniciarConta();
+  // ao voltar pro app, puxa o que os outros aparelhos registraram
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
 
   async function carregarPromos() {
     if (!window.CONFIG) return aviso('Falta configurar', 'Copie config.example.js para config.js e preencha.');
