@@ -339,6 +339,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
     <p class="erro" id="helloErro" role="alert"></p>
     <button class="btn main" id="helloOk" type="submit">Entrar</button>
   </form>
+  <button class="link" id="helloEsqueci" type="button">Esqueci minha senha</button>
   <button class="link" id="helloModo" type="button">Não tem conta? Criar conta</button>
   <button class="link" id="helloGoogle" type="button">Conta antiga do Google? Entrar com Google</button>
   <small>Seu histórico fica salvo na conta e aparece em qualquer aparelho.</small>
@@ -859,6 +860,8 @@ details.ajustes[open]>summary{margin-bottom:10px}
       const c = await getCliente();
       // setTimeout: chamar o supabase de dentro do callback pode travar
       c.auth.onAuthStateChange((_ev, sessao) => {
+        // voltou pelo link de "esqueci minha senha": pede a senha nova
+        if (_ev === 'PASSWORD_RECOVERY') setTimeout(novaSenha, 0);
         const novo = sessao?.user ?? null;
         const mudou = novo?.id !== usuario?.id;
         usuario = novo;
@@ -967,7 +970,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
     } catch (e) { console.error(e); $('helloErro').textContent = erroLogin(e); }
     finally { botao.disabled = false; }
   });
-  $('shSenha').addEventListener('click', async () => {
+  async function novaSenha() {
     const senha = prompt('Nova senha (mínimo 6 caracteres). Depois você entra com seu e-mail e essa senha:');
     if (senha == null) return;
     if (senha.length < 6) return alert('A senha precisa de pelo menos 6 caracteres.');
@@ -977,6 +980,19 @@ details.ajustes[open]>summary{margin-bottom:10px}
       if (error) throw error;
       alert('Senha salva! Agora dá pra entrar com ' + (usuario?.email || 'seu e-mail') + ' e essa senha.');
     } catch (e) { console.error(e); alert(erroLogin(e)); }
+  }
+  $('shSenha').addEventListener('click', novaSenha);
+  $('helloEsqueci').addEventListener('click', async () => {
+    const email = $('helloEmail').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('helloEmail').focus(); return $('helloErro').textContent = 'Digita teu e-mail aí em cima primeiro.'; }
+    $('helloErro').textContent = '';
+    try {
+      await iniciarConta();
+      const c = await getCliente();
+      const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error) throw error;
+      $('helloErro').textContent = 'Se existir conta, chegou um link no e-mail. Abre ele aqui no celular.';
+    } catch (e) { console.error(e); $('helloErro').textContent = erroLogin(e); }
   });
 
   // só carrega a biblioteca cedo se já houver sessão guardada (ou voltando do redirect do Google)
