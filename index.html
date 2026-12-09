@@ -82,6 +82,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 /* abas e promoções */
 [hidden]{display:none!important}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:5px;margin-top:10px}
+.tabs[hidden]{display:none}
 .tabs .btn{border:0}
 .tabs .btn[aria-selected=true]{background:var(--neon);color:#0b0d0a;font-weight:700}
 .promo{border-left:6px solid var(--cor);padding:14px 16px;margin-top:12px}
@@ -172,7 +173,8 @@ details.ajustes[open]>summary{margin-bottom:10px}
     <button class="btn" id="conta" type="button" style="min-height:36px;padding:0 12px;font-size:13px">Entrar</button>
   </header>
 
-  <div class="tabs" role="tablist">
+  <!-- Promoções fora do ar por enquanto: tirar o hidden daqui e do #aba-promos para voltar -->
+  <div class="tabs" role="tablist" hidden>
     <button class="btn" role="tab" data-aba="contador" aria-selected="true">Contador</button>
     <button class="btn" role="tab" data-aba="promos" aria-selected="false">Promoções</button>
   </div>
@@ -264,7 +266,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
 <div class="modal" id="cadastro" hidden>
   <form id="formCadastro" autocomplete="off">
     <h2 id="cadTitulo">Quase lá</h2>
-    <p>Só isso pra gente achar as promoções da sua região.</p>
+    <p>Só isso pra gente conhecer a sua região.</p>
     <label>Nome<input id="cadNome" maxlength="80" required></label>
     <label>Estado<select id="cadUf" required><option value="">Escolha…</option></select></label>
     <div class="campo">
@@ -284,7 +286,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
 <div class="hello" id="hello" hidden>
   <img src="latas/original.webp" alt="" width="96" height="226">
   <h1>Monstrômetro</h1>
-  <p>Conta quantas latas você toma e acha promoção perto de você.</p>
+  <p>Conta quantas latas você toma, com o histórico salvo na sua conta.</p>
   <div class="acoes">
     <button class="btn google" id="helloGoogle" type="button">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.5l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
