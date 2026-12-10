@@ -137,6 +137,10 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:22px;text-w
 .hello .acoes{display:grid;gap:10px;width:100%;max-width:320px;margin-top:10px}
 .hello .google{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;border-color:#fff;font-weight:500}
 .hello .google svg{width:20px;height:20px}
+.hello form{display:grid;gap:10px;width:100%;max-width:320px;margin-top:6px}
+.hello form input{width:100%;text-align:left}
+.hello .erro{min-height:1.2em;color:#ff6b8a;font-size:13px;margin:0}
+.hello .link{background:none;border:0;color:var(--mute);font:500 14px Rubik,sans-serif;text-decoration:underline;cursor:pointer;padding:6px}
 .hello small{color:var(--mute);font-size:12px;max-width:34ch}
 .avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none;margin-right:6px}
 .sheet img.foto{width:64px;height:64px;border-radius:50%;object-fit:cover;justify-self:center;border:2px solid var(--neon)}
@@ -329,12 +333,15 @@ details.ajustes[open]>summary{margin-bottom:10px}
   <img src="latas/original.webp" alt="" width="96" height="226">
   <h1>Monstrômetro</h1>
   <p>Conta quantas latas você toma, com o histórico salvo na sua conta.</p>
-  <div class="acoes">
-    <button class="btn google" id="helloGoogle" type="button">
-      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.5l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
-      Entrar com o Google
-    </button>
-  </div>
+  <form id="helloForm" novalidate>
+    <input id="helloEmail" type="email" placeholder="E-mail" autocomplete="email" inputmode="email" required>
+    <input id="helloSenha" type="password" placeholder="Senha (mín. 6)" autocomplete="current-password" minlength="6" required>
+    <p class="erro" id="helloErro" role="alert"></p>
+    <button class="btn main" id="helloOk" type="submit">Entrar</button>
+  </form>
+  <button class="link" id="helloEsqueci" type="button">Esqueci minha senha</button>
+  <button class="link" id="helloModo" type="button">Não tem conta? Criar conta</button>
+  <button class="link" id="helloGoogle" type="button">Conta antiga do Google? Entrar com Google</button>
   <small>Seu histórico fica salvo na conta e aparece em qualquer aparelho.</small>
 </div>
 <div class="modal" id="contaSheet" hidden>
@@ -343,6 +350,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
     <div class="quem"><b id="shNome"></b><span id="shEmail"></span></div>
     <div class="onde" id="shOnde"></div>
     <button class="btn" id="shEditar" type="button">Editar cadastro</button>
+    <button class="btn" id="shSenha" type="button">Criar / trocar senha</button>
     <button class="btn" id="shSair" type="button">Sair da conta</button>
     <button class="btn" id="shFechar" type="button" style="border-color:transparent;color:var(--mute)">Fechar</button>
     <button class="btn" id="shExcluir" type="button" style="min-height:36px;font-size:13px;border-color:transparent;color:var(--hot)">Excluir minha conta</button>
@@ -844,11 +852,16 @@ details.ajustes[open]>summary{margin-bottom:10px}
     } catch (e) { console.error(e); }
     sincronizar();
   }
+  let contaIniciada = false;
   async function iniciarConta() {
+    if (contaIniciada) return;
+    contaIniciada = true;
     try {
       const c = await getCliente();
       // setTimeout: chamar o supabase de dentro do callback pode travar
       c.auth.onAuthStateChange((_ev, sessao) => {
+        // voltou pelo link de "esqueci minha senha": pede a senha nova
+        if (_ev === 'PASSWORD_RECOVERY') setTimeout(novaSenha, 0);
         const novo = sessao?.user ?? null;
         const mudou = novo?.id !== usuario?.id;
         usuario = novo;
@@ -889,7 +902,7 @@ details.ajustes[open]>summary{margin-bottom:10px}
     $('shConfirma').classList.remove('on'); $('shExcluir').hidden = false; $('shExcluirErro').textContent = '';
     $('contaSheet').hidden = false;
   }
-  $('conta').addEventListener('click', () => usuario ? abrirConta() : entrar());
+  $('conta').addEventListener('click', () => usuario ? abrirConta() : mostrarHello());
   $('shFechar').addEventListener('click', () => $('contaSheet').hidden = true);
   $('contaSheet').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') $('contaSheet').hidden = true; });
@@ -920,6 +933,67 @@ details.ajustes[open]>summary{margin-bottom:10px}
   const mostrarHello = () => { $('hello').hidden = false; };
   const esconderHello = () => { $('hello').hidden = true; };
   $('helloGoogle').addEventListener('click', entrar);
+  let criando = false;
+  $('helloModo').addEventListener('click', () => {
+    criando = !criando;
+    $('helloOk').textContent = criando ? 'Criar conta' : 'Entrar';
+    $('helloModo').textContent = criando ? 'Já tem conta? Entrar' : 'Não tem conta? Criar conta';
+    $('helloSenha').autocomplete = criando ? 'new-password' : 'current-password';
+    $('helloErro').textContent = '';
+  });
+  const erroLogin = e => {
+    const m = `${e?.code || ''} ${e?.message || ''}`.toLowerCase();
+    if (m.includes('invalid_credentials') || m.includes('invalid login')) return 'E-mail ou senha errados.';
+    if (m.includes('already') || m.includes('exists')) return 'Esse e-mail já tem conta. Entra com ele.';
+    if (m.includes('weak') || m.includes('password')) return 'Senha fraca: usa pelo menos 6 caracteres.';
+    if (m.includes('not_confirmed') || m.includes('not confirmed')) return 'Conta criada, mas falta liberar o login sem confirmação no Supabase.';
+    if (m.includes('rate') || m.includes('too many')) return 'Muitas tentativas. Espera um pouco.';
+    if (m.includes('invalid') && m.includes('email')) return 'Esse e-mail não parece válido.';
+    return 'Não consegui agora. Confere a internet.';
+  };
+  $('helloForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const email = $('helloEmail').value.trim().toLowerCase(), senha = $('helloSenha').value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return $('helloErro').textContent = 'Esse e-mail não parece válido.';
+    if (senha.length < 6) return $('helloErro').textContent = 'A senha precisa de pelo menos 6 caracteres.';
+    const botao = $('helloOk'); botao.disabled = true; $('helloErro').textContent = '';
+    try {
+      await iniciarConta();
+      const c = await getCliente();
+      const { data, error } = criando
+        ? await c.auth.signUp({ email, password: senha })
+        : await c.auth.signInWithPassword({ email, password: senha });
+      if (error) throw error;
+      // com confirmação de e-mail ligada o signUp volta sem sessão
+      if (criando && !data.session) throw { code: 'email_not_confirmed' };
+      $('helloSenha').value = '';
+    } catch (e) { console.error(e); $('helloErro').textContent = erroLogin(e); }
+    finally { botao.disabled = false; }
+  });
+  async function novaSenha() {
+    const senha = prompt('Nova senha (mínimo 6 caracteres). Depois você entra com seu e-mail e essa senha:');
+    if (senha == null) return;
+    if (senha.length < 6) return alert('A senha precisa de pelo menos 6 caracteres.');
+    try {
+      const c = await getCliente();
+      const { error } = await c.auth.updateUser({ password: senha });
+      if (error) throw error;
+      alert('Senha salva! Agora dá pra entrar com ' + (usuario?.email || 'seu e-mail') + ' e essa senha.');
+    } catch (e) { console.error(e); alert(erroLogin(e)); }
+  }
+  $('shSenha').addEventListener('click', novaSenha);
+  $('helloEsqueci').addEventListener('click', async () => {
+    const email = $('helloEmail').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('helloEmail').focus(); return $('helloErro').textContent = 'Digita teu e-mail aí em cima primeiro.'; }
+    $('helloErro').textContent = '';
+    try {
+      await iniciarConta();
+      const c = await getCliente();
+      const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      if (error) throw error;
+      $('helloErro').textContent = 'Se existir conta, chegou um link no e-mail. Abre ele aqui no celular.';
+    } catch (e) { console.error(e); $('helloErro').textContent = erroLogin(e); }
+  });
 
   // só carrega a biblioteca cedo se já houver sessão guardada (ou voltando do redirect do Google)
   const temSessao = Object.keys(localStorage).some(k => k.startsWith('sb-')) || /[?#&](code|access_token)=/.test(location.href);
